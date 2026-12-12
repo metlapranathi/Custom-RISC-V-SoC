@@ -5,8 +5,8 @@ module top (
     output uart_tx
 );
 
-   parameter MEM_FILE = "/home/prana/PICOSOC/firmware/firmware.hex";
-   
+   parameter MEM_FILE = "firmware/firmware.hex";
+
    wire mem_rstrb;
    wire mem_instr;
    wire mem_ready;
@@ -14,6 +14,7 @@ module top (
    wire [31:0] mem_wdata;
    wire [3:0] mem_wstrb;
    wire [31:0] mem_rdata, rdata_gpio, rdata_uart;
+   wire [31:0] gpio_data_out;
 
    wire s0_sel_mem;
    wire s1_sel_gpio;
@@ -61,7 +62,7 @@ module top (
     .clk(clk),
     .rst(!reset_n),
     // GPIO_0.DATA
-    .csr_gpio_0_data_out(leds),
+    .csr_gpio_0_data_out(gpio_data_out),
 
     // Local Bus
     .waddr({4'h0, mem_addr[27:0]}),
@@ -106,12 +107,14 @@ module top (
 // always @(posedge clk or negedge reset_n) begin
 //     if (!reset_n) begin
 //         leds <= 'h0;
-//     end 
+//     end
 //     else begin
 //         if (s1_sel_leds &  mem_wstrb[0]) begin
 //             leds <= mem_wdata[4:0];
 //         end
 //     end
 // end
+// Connect the lower five GPIO register bits to the LED outputs.
+  assign leds = gpio_data_out[4:0];
 
 endmodule

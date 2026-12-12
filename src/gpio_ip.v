@@ -106,10 +106,8 @@ reg rvalid_ff;
 always @(posedge clk) begin
     if (rst) begin
         rvalid_ff <= 1'b0;
-    end else if (ren && rvalid) begin
-        rvalid_ff <= 1'b0;
-    end else if (ren) begin
-        rvalid_ff <= 1'b1;
+    end else begin
+        rvalid_ff <= ren;
     end
 end
 

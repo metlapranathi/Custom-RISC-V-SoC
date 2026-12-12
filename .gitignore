@@ -16,4 +16,5 @@ program
 # Editor / OS files
 .vscode/
 .DS_Store
-firmware/main_uart_backup.c
+# Automated regression outputs
+/build/

@@ -127,18 +127,17 @@ reg  csr_u_stat_tx_done_ff;
 
 assign csr_u_stat_rdata[13] = csr_u_stat_tx_done_ff;
 
-
 always @(posedge clk) begin
     if (rst) begin
         csr_u_stat_tx_done_ff <= 1'b0;
-    end else  begin
-          if (csr_u_stat_ren && !csr_u_stat_ren_ff) begin
-            csr_u_stat_tx_done_ff <= 1'b0;
-        end else            begin            csr_u_stat_tx_done_ff <= csr_u_stat_tx_done_in;
-        end
+    end else if (csr_u_stat_tx_done_in) begin
+        // Retain a new transmission-complete event.
+        csr_u_stat_tx_done_ff <= 1'b1;
+    end else if (csr_u_stat_ren && !csr_u_stat_ren_ff) begin
+        // Clear TX_DONE when software reads U_STAT.
+        csr_u_stat_tx_done_ff <= 1'b0;
     end
 end
-
 
 //------------------------------------------------------------------------------
 // CSR:
@@ -165,17 +164,12 @@ assign csr_u_ctrl_start_out = csr_u_ctrl_start_ff;
 always @(posedge clk) begin
     if (rst) begin
         csr_u_ctrl_start_ff <= 1'b0;
-    end else  begin
-     if (csr_u_ctrl_wen) begin
-            if (wstrb[1]) begin
-                csr_u_ctrl_start_ff <= wdata[9];
-            end
-        end else begin
-            csr_u_ctrl_start_ff <= 1'b0;
-        end
+    end else if (csr_u_ctrl_wen && wstrb[1]) begin
+        csr_u_ctrl_start_ff <= wdata[9];
+    end else begin
+        csr_u_ctrl_start_ff <= 1'b0;
     end
 end
-
 
 //------------------------------------------------------------------------------
 // Write ready
@@ -209,10 +203,8 @@ reg rvalid_ff;
 always @(posedge clk) begin
     if (rst) begin
         rvalid_ff <= 1'b0;
-    end else if (ren && rvalid) begin
-        rvalid_ff <= 1'b0;
-    end else if (ren) begin
-        rvalid_ff <= 1'b1;
+    end else begin
+        rvalid_ff <= ren;
     end
 end
 

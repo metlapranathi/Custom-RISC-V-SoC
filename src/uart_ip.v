@@ -28,7 +28,7 @@ module uart_ip #(
 
     reg o_ready_reg;
 
-    
+
 
     wire [7:0] csr_u_data_data_out;
     wire       o_ready;
@@ -69,7 +69,11 @@ module uart_ip #(
 
 
     always @(posedge clk) begin
-        o_ready_reg <= o_ready;
+        if(rst) begin
+            o_ready_reg <= 1'b1;
+        end else begin
+            o_ready_reg <= o_ready;
+        end
     end
 
 

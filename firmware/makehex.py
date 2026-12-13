@@ -7,21 +7,53 @@
 # binary, for any purpose, commercial or non-commercial, and by any
 # means.
 
-from sys import argv
 
-binfile = argv[1]
-nwords = int(argv[2])
+import sys
+from pathlib import Path
 
-with open(binfile, "rb") as f:
-    bindata = f.read()
 
-assert len(bindata) < 4*nwords
-assert len(bindata) % 4 == 0
+def main() -> None:
+    if len(sys.argv) != 3:
+        raise SystemExit(
+            "Usage: python3 makehex.py INPUT_BINARY NWORDS"
+        )
 
-for i in range(nwords):
-    if i < len(bindata) // 4:
-        w = bindata[4*i : 4*i+4]
-        print("%02x%02x%02x%02x" % (w[3], w[2], w[1], w[0]))
-    else:
-        print("0")
+    binary_path = Path(sys.argv[1])
 
+    try:
+        nwords = int(sys.argv[2])
+    except ValueError:
+        raise SystemExit("Error: NWORDS must be a positive integer.")
+
+    if nwords <= 0:
+        raise SystemExit("Error: NWORDS must be greater than zero.")
+
+    if not binary_path.is_file():
+        raise SystemExit(
+            f"Error: Input binary file not found: {binary_path}"
+        )
+
+    data = binary_path.read_bytes()
+    capacity_bytes = nwords * 4
+
+    if len(data) > capacity_bytes:
+        raise SystemExit(
+            f"Error: Binary image is {len(data)} bytes, "
+            f"but memory capacity is {capacity_bytes} bytes."
+        )
+
+    # Pad the binary image to a complete 32-bit word.
+    padding = (-len(data)) % 4
+    data += bytes(padding)
+
+    # Emit exactly NWORDS little-endian 32-bit words.
+    for index in range(nwords):
+        chunk = data[index * 4:index * 4 + 4]
+        chunk = chunk.ljust(4, b"\x00")
+
+        word = int.from_bytes(chunk, byteorder="little")
+        print(f"{word:08x}")
+
+
+if __name__ == "__main__":
+    main()

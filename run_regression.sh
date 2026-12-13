@@ -12,8 +12,14 @@ RUN_DIR="$BUILD_DIR/runs"
 
 CROSS_COMPILE="${CROSS_COMPILE:-riscv32-unknown-elf-}"
 
+# Start with clean outputs so this run contains only fresh results.
+rm -rf "$BIN_DIR" "$LOG_DIR" "$WAVE_DIR" "$RUN_DIR"
 mkdir -p "$BIN_DIR" "$LOG_DIR" "$WAVE_DIR" "$RUN_DIR"
 
+# Remove stale waveforms generated in the project root.
+rm -f "$ROOT_DIR/tb_processor.vcd" \
+      "$ROOT_DIR/tb_uart_ip.vcd" \
+      "$ROOT_DIR/tb_uart_tx.vcd"
 PASS_COUNT=0
 FAIL_COUNT=0
 RESULTS=()
@@ -59,6 +65,33 @@ fi
 
 if [[ ! -s firmware/firmware.hex ]]; then
     echo "FAIL: Firmware HEX file was not generated."
+    exit 1
+fi
+
+echo "[BUILD] Validating firmware HEX format..."
+
+if ! python3 - firmware/firmware.hex <<'PYHEX'
+import re
+import sys
+from pathlib import Path
+
+hex_file = Path(sys.argv[1])
+lines = hex_file.read_text().splitlines()
+
+if len(lines) != 1024:
+    raise SystemExit(
+        f"FAIL: Expected 1024 HEX words, found {len(lines)}."
+    )
+
+if not all(re.fullmatch(r"[0-9a-fA-F]{8}", line) for line in lines):
+    raise SystemExit(
+        "FAIL: HEX file contains an invalid or incorrectly sized word."
+    )
+
+print("PASS: HEX contains exactly 1024 valid 32-bit words.")
+PYHEX
+then
+    echo "FAIL: Firmware HEX validation failed."
     exit 1
 fi
 
@@ -124,19 +157,29 @@ run_test() {
         return
     fi
 
-    if [[ -f "$run_cwd/tb_processor.vcd" ]]; then
-        mv "$run_cwd/tb_processor.vcd" \
-            "$WAVE_DIR/${name}.vcd"
-    fi
+    local expected_waveform=""
 
-    if [[ -f "$run_cwd/tb_uart_ip.vcd" ]]; then
-        mv "$run_cwd/tb_uart_ip.vcd" \
-            "$WAVE_DIR/${name}.vcd"
-    fi
+    case "$name" in
+        uart_tx)
+            expected_waveform="tb_uart_tx.vcd"
+            ;;
+        uart_ip)
+            expected_waveform="tb_uart_ip.vcd"
+            ;;
+        full_soc)
+            expected_waveform="tb_processor.vcd"
+            ;;
+    esac
 
-    if [[ -f "$run_cwd/tb_uart_tx.vcd" ]]; then
-        mv "$run_cwd/tb_uart_tx.vcd" \
-            "$WAVE_DIR/${name}.vcd"
+    if [[ -n "$expected_waveform" ]]; then
+        if [[ ! -s "$run_cwd/$expected_waveform" ]]; then
+            echo "FAIL: Expected waveform not generated: $expected_waveform"
+            RESULTS+=("$name: FAIL (missing waveform)")
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+            return
+        fi
+
+        mv "$run_cwd/$expected_waveform" "$WAVE_DIR/${name}.vcd"
     fi
 
     echo "PASS: $name"
@@ -191,7 +234,7 @@ run_test uart_tx tb_uart_tx \
 
 run_test uart_start_strobe tb_uart_start_strobe \
     "$RUN_DIR/uart_start_strobe" \
-    "PASS: START strobe test completed" \
+    "PASS: START strobe verification successful" \
     src/uart_ip.v \
     src/regs_uart.v \
     src/uart_tx.v \

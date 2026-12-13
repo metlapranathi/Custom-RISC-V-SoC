@@ -1,4 +1,3 @@
-
 `timescale 1ns/1ps
 
 module tb_device_select;
@@ -58,22 +57,25 @@ module tb_device_select;
         check_address(32'h00000000, 1, 0, 0);
         check_address(32'h00000004, 1, 0, 0);
         check_address(32'h00000FFC, 1, 0, 0);
+        check_address(32'h00000FFF, 1, 0, 0);
         check_address(32'h00001000, 0, 0, 0);
 
-        // GPIO region tests
+        // GPIO region boundary tests
+        check_address(32'h3FFFFFFF, 0, 0, 0);
         check_address(32'h40000000, 0, 1, 0);
         check_address(32'h40000004, 0, 1, 0);
         check_address(32'h4FFFFFFF, 0, 1, 0);
 
-        // UART region tests
+        // UART region boundary tests
         check_address(32'h50000000, 0, 0, 1);
         check_address(32'h50000004, 0, 0, 1);
         check_address(32'h5FFFFFFF, 0, 0, 1);
+        check_address(32'h60000000, 0, 0, 0);
 
         // Unmapped address tests
         check_address(32'h00010000, 0, 0, 0);
+        check_address(32'h0FFFFFFF, 0, 0, 0);
         check_address(32'h30000000, 0, 0, 0);
-        check_address(32'h60000000, 0, 0, 0);
         check_address(32'hFFFFFFFF, 0, 0, 0);
 
         $display("----------------------------------------");

@@ -10,6 +10,8 @@ LDS_SRC_DIR = .
 RESULT_DIR = .
 MEM_SIZE = 1024
 
+.PHONY: all clean
+
 all: $(RESULT_DIR)/firmware.hex $(RESULT_DIR)/dumpfile
 
 $(RESULT_DIR)/firmware.hex: $(RESULT_DIR)/firmware.bin makehex.py

@@ -62,27 +62,36 @@ module tb_uart_ip;
     // Bus write task
     // ---------------------------------------------------------
     task bus_write;
-        input [31:0] address;
-        input [31:0] data;
-        input [3:0] strobe;
+    input [31:0] address;
+    input [31:0] data;
+    input [3:0] strobe;
 
-        begin
-            @(negedge clk);
+    begin
+        @(negedge clk);
 
-            waddr = address;
-            wdata = data;
-            wstrb = strobe;
-            wen   = 1'b1;
-
-            @(negedge clk);
-
-            wen   = 1'b0;
-            wstrb = 4'b0000;
-            waddr = 32'h0;
-            wdata = 32'h0;
+        if (wready !== 1'b1) begin
+            $display("FAIL: Write interface not ready at address 0x%08h",
+                     address);
+            errors = errors + 1;
         end
-    endtask
+        else begin
+            $display("PASS: Write interface ready at address 0x%08h",
+                     address);
+        end
 
+        waddr = address;
+        wdata = data;
+        wstrb = strobe;
+        wen   = 1'b1;
+
+        @(negedge clk);
+
+        wen   = 1'b0;
+        wstrb = 4'b0000;
+        waddr = 32'h0;
+        wdata = 32'h0;
+    end
+endtask
     // ---------------------------------------------------------
     // Bus read task
     // ---------------------------------------------------------
@@ -328,6 +337,17 @@ module tb_uart_ip;
                 bus_read(ADDR_STAT, busy_status_value);
             end
         join
+        // Verify the integrated UART output returns to idle HIGH.
+repeat (BIT_CYCLES/2) @(posedge clk);
+#1;
+
+if (uart_tx === 1'b1) begin
+    $display("PASS: Integrated UART TX returns to idle HIGH");
+end
+else begin
+    $display("FAIL: Integrated UART TX did not return to idle HIGH");
+    errors = errors + 1;
+end
 
         if (busy_status_value[5] === 1'b0) begin
             $display("PASS: READY is low during UART transmission");
@@ -418,6 +438,18 @@ module tb_uart_ip;
                 );
             end
         join
+
+        // Verify idle state after the second transmission.
+repeat (BIT_CYCLES/2) @(posedge clk);
+#1;
+
+if (uart_tx === 1'b1) begin
+    $display("PASS: Integrated UART TX idle after second transmission");
+end
+else begin
+    $display("FAIL: Integrated UART TX not idle after second transmission");
+    errors = errors + 1;
+end
 
         if (received_byte === 8'hA5) begin
             $display("PASS: Second UART transmission sent 0xA5");
